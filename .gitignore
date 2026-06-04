@@ -1,0 +1,36 @@
+# Секрети — НІКОЛИ не комітити
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# pytest
+.pytest_cache/
+
+# Завантажені користувачем файли (тимчасові)
+uploads/
+
+# Результати експерименту (генеруються скриптом)
+results_*.csv
+results_*.md
+dataset/transformed/
+
+# Claude Code
+.claude/
+
+# Документи диплому (не частина Flask-проекту)
+*.docx
+*.pptx
+expand_chapter3*.py

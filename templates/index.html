@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ПорівнянняЗображень — Пошук та порівняння зображень</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── RESET & BASE ─────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:        #0b0e14;
+            --surface:   #131720;
+            --surface2:  #1a2030;
+            --border:    #232b3a;
+            --border2:   #2e3a50;
+            --accent:    #3b82f6;
+            --accent2:   #60a5fa;
+            --green:     #10b981;
+            --yellow:    #f59e0b;
+            --red:       #ef4444;
+            --orange:    #f97316;
+            --text:      #e2e8f0;
+            --muted:     #64748b;
+            --muted2:    #94a3b8;
+            --font-head: 'Syne', sans-serif;
+            --font-body: 'DM Sans', sans-serif;
+            --font-mono: 'DM Mono', monospace;
+            --radius:    12px;
+            --radius-lg: 20px;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── BACKGROUND GRID ──────────────────────────────── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(59,130,246,.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59,130,246,.04) 1px, transparent 1px);
+            background-size: 48px 48px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── TOAST ────────────────────────────────────────── */
+        #toast {
+            position: fixed; top: 20px; right: 20px; z-index: 1000;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .toast-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 18px; border-radius: var(--radius);
+            font-size: 14px; font-weight: 500;
+            backdrop-filter: blur(12px);
+            animation: slideIn .25s ease;
+            box-shadow: 0 8px 32px rgba(0,0,0,.4);
+            max-width: 340px;
+        }
+        .toast-item.success { background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.3); color: #34d399; }
+        .toast-item.error   { background: rgba(239,68,68,.15);  border: 1px solid rgba(239,68,68,.3);  color: #f87171; }
+        .toast-item.info    { background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3); color: #93c5fd; }
+        .toast-icon { font-size: 16px; flex-shrink: 0; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes slideOut {
+            to { opacity: 0; transform: translateX(20px); }
+        }
+
+        /* ── LAYOUT ───────────────────────────────────────── */
+        .wrapper { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 32px 24px 80px; }
+
+        /* ── HEADER ───────────────────────────────────────── */
+        header {
+            display: flex; align-items: center; gap: 16px;
+            margin-bottom: 48px; padding-bottom: 28px;
+            border-bottom: 1px solid var(--border);
+        }
+        .logo-mark {
+            width: 44px; height: 44px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #818cf8);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+            box-shadow: 0 0 24px rgba(59,130,246,.35);
+        }
+        header h1 {
+            font-family: var(--font-head);
+            font-size: clamp(20px, 3vw, 26px);
+            font-weight: 800; letter-spacing: -.5px;
+        }
+        header h1 span { color: var(--accent2); }
+        .header-sub { font-size: 13px; color: var(--muted2); margin-top: 2px; }
+        .badge {
+            margin-left: auto; font-size: 11px; font-weight: 600;
+            padding: 4px 10px; border-radius: 20px;
+            background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.25);
+            color: var(--accent2); letter-spacing: .5px; text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        /* ── SECTION LABELS ───────────────────────────────── */
+        .section-label {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-family: var(--font-head); font-size: 11px;
+            font-weight: 700; text-transform: uppercase; letter-spacing: 2px;
+            color: var(--accent); margin-bottom: 16px;
+        }
+        .section-label::before {
+            content: ''; width: 20px; height: 2px; background: var(--accent);
+            border-radius: 2px;
+        }
+        .section-title {
+            font-family: var(--font-head);
+            font-size: clamp(18px, 2.5vw, 22px);
+            font-weight: 700; margin-bottom: 24px; letter-spacing: -.3px;
+        }
+
+        /* ── CARD ─────────────────────────────────────────── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 28px;
+        }
+        .card + .card { margin-top: 20px; }
+
+        /* ── GRID LAYOUT ──────────────────────────────────── */
+        .main-grid { display: grid; grid-template-columns: 1fr 360px; gap: 20px; margin-bottom: 20px; }
+        @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+
+        /* ── UPLOAD ZONES ─────────────────────────────────── */
+        .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+        @media (max-width: 600px) { .upload-grid { grid-template-columns: 1fr; } }
+
+        .upload-zone {
+            position: relative; border: 2px dashed var(--border2);
+            border-radius: var(--radius); cursor: pointer;
+            transition: all .2s; height: 200px;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 10px; overflow: hidden;
+            background: var(--surface2);
+        }
+        .upload-zone:hover, .upload-zone.has-file { border-color: var(--accent); }
+        .upload-zone.has-file { border-style: solid; }
+        .upload-zone input[type=file] { display: none; }
+        .upload-icon { font-size: 32px; color: var(--muted); transition: color .2s; }
+        .upload-zone:hover .upload-icon, .upload-zone.has-file .upload-icon { color: var(--accent); }
+        .upload-label { font-size: 13px; color: var(--muted2); text-align: center; padding: 0 12px; font-weight: 500; }
+        .upload-sub { font-size: 11px; color: var(--muted); }
+        .upload-preview {
+            position: absolute; inset: 0;
+            display: none; align-items: center; justify-content: center;
+            background: var(--surface2);
+        }
+        .upload-preview img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+        .upload-preview-bar {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            padding: 6px 10px; background: rgba(0,0,0,.7);
+            font-size: 11px; color: var(--muted2); backdrop-filter: blur(4px);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .upload-zone.has-file .upload-preview { display: flex; flex-direction: column; }
+        .upload-zone.has-file .upload-icon, .upload-zone.has-file .upload-label, .upload-zone.has-file .upload-sub { display: none; }
+
+        /* ── METHOD SELECTOR ──────────────────────────────── */
+        .method-row { display: flex; gap: 8px; margin-bottom: 20px; }
+        .method-btn {
+            flex: 1; padding: 10px; border-radius: 8px; cursor: pointer;
+            border: 1px solid var(--border2); background: var(--surface2);
+            color: var(--muted2); font-family: var(--font-body); font-size: 13px;
+            font-weight: 500; transition: all .2s; text-align: center;
+        }
+        .method-btn:hover { border-color: var(--accent); color: var(--text); }
+        .method-btn.active {
+            border-color: var(--accent); background: rgba(59,130,246,.1);
+            color: var(--accent2); font-weight: 600;
+        }
+        .method-btn small { display: block; font-size: 10px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+        .method-btn.active small { color: rgba(96,165,250,.7); }
+
+        /* ── PRIMARY BUTTON ───────────────────────────────── */
+        .btn-primary {
+            width: 100%; padding: 14px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #6366f1);
+            color: #fff; font-family: var(--font-head);
+            font-size: 15px; font-weight: 700; letter-spacing: .3px;
+            border: none; cursor: pointer; transition: all .2s;
+            box-shadow: 0 4px 20px rgba(59,130,246,.3);
+            position: relative; overflow: hidden;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(59,130,246,.45); }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+        .btn-primary .btn-spinner {
+            display: none; width: 18px; height: 18px;
+            border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+            border-radius: 50%; animation: spin .7s linear infinite;
+            margin: 0 auto;
+        }
+        .btn-primary.loading .btn-text { display: none; }
+        .btn-primary.loading .btn-spinner { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .btn-secondary {
+            width: 100%; padding: 14px; border-radius: 10px;
+            background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.25);
+            color: var(--accent2); font-family: var(--font-head);
+            font-size: 15px; font-weight: 700; cursor: pointer; transition: all .2s;
+        }
+        .btn-secondary:hover { background: rgba(59,130,246,.14); }
+        .btn-secondary:disabled { opacity: .5; cursor: not-allowed; }
+        .btn-secondary .btn-spinner {
+            display: none; width: 18px; height: 18px;
+            border: 2px solid rgba(59,130,246,.3); border-top-color: var(--accent);
+            border-radius: 50%; animation: spin .7s linear infinite;
+            margin: 0 auto;
+        }
+        .btn-secondary.loading .btn-text { display: none; }
+        .btn-secondary.loading .btn-spinner { display: block; }
+
+        /* ── RESULT PANEL ─────────────────────────────────── */
+        .result-empty {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 10px; min-height: 200px;
+            color: var(--muted); font-size: 14px; text-align: center;
+        }
+        .result-empty-icon { font-size: 40px; }
+
+        .score-ring-wrap {
+            display: flex; flex-direction: column; align-items: center;
+            gap: 12px; margin-bottom: 24px; padding: 24px;
+            background: var(--surface2); border-radius: var(--radius);
+            border: 1px solid var(--border);
+        }
+        .score-ring {
+            width: 120px; height: 120px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            position: relative;
+        }
+        .score-ring svg { position: absolute; top: 0; left: 0; transform: rotate(-90deg); pointer-events: none; }
+        .score-ring-track { fill: none; stroke: var(--border2); stroke-width: 8; }
+        .score-ring-fill {
+            fill: none; stroke-width: 8; stroke-linecap: round;
+            stroke-dasharray: 283; stroke-dashoffset: 283;
+            transition: stroke-dashoffset .8s cubic-bezier(.4,0,.2,1), stroke .4s;
+        }
+        .score-value {
+            font-family: var(--font-head); font-size: 26px; font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 0 12px rgba(0,0,0,.8), 0 2px 4px rgba(0,0,0,.6);
+        }
+        .score-method {
+            font-size: 12px; color: var(--muted2); font-weight: 500;
+            background: var(--border2); padding: 3px 10px; border-radius: 20px;
+        }
+
+        .detail-row { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: start; }
+        .detail-key { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; padding-top: 3px; white-space: nowrap; }
+        .detail-val { font-family: var(--font-mono); font-size: 12px; color: var(--text); word-break: break-all; background: var(--surface2); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); }
+        .detail-val.highlight { color: var(--accent2); font-size: 15px; font-weight: 600; }
+
+        /* ── HAMMING BAR ──────────────────────────────────── */
+        .hamming-bar-wrap { margin-top: 16px; }
+        .hamming-bar-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted2); margin-bottom: 6px; }
+        .hamming-bar-bg { height: 6px; background: var(--border2); border-radius: 4px; overflow: hidden; }
+        .hamming-bar-fill { height: 100%; border-radius: 4px; transition: width .8s cubic-bezier(.4,0,.2,1); background: var(--accent); }
+
+        /* ── S3 SECTION ───────────────────────────────────── */
+        .s3-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+        @media (max-width: 680px) { .s3-grid { grid-template-columns: 1fr; } }
+        .s3-row { display: grid; grid-template-columns: 200px 1fr; gap: 16px; margin-bottom: 20px; }
+        @media (max-width: 680px) { .s3-row { grid-template-columns: 1fr; } }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-label { font-size: 12px; color: var(--muted2); font-weight: 600; text-transform: uppercase; letter-spacing: .8px; }
+        .form-input {
+            background: var(--surface2); border: 1px solid var(--border2);
+            border-radius: 8px; padding: 10px 14px; color: var(--text);
+            font-family: var(--font-body); font-size: 14px; transition: border-color .2s;
+        }
+        .form-input:focus { outline: none; border-color: var(--accent); }
+        .form-input::placeholder { color: var(--muted); }
+
+        /* ── THRESHOLD SLIDER ─────────────────────────────── */
+        .slider-wrap { display: flex; align-items: center; gap: 12px; }
+        input[type=range] {
+            flex: 1; -webkit-appearance: none; appearance: none; height: 6px;
+            background: var(--border2); border-radius: 4px; outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%;
+            background: var(--accent); cursor: pointer; box-shadow: 0 0 8px rgba(59,130,246,.5);
+        }
+        .slider-val {
+            width: 48px; text-align: center; font-family: var(--font-mono);
+            font-size: 14px; font-weight: 600; color: var(--accent2);
+            background: rgba(59,130,246,.1); padding: 4px 8px; border-radius: 6px;
+        }
+
+        /* ── PROGRESS BAR ─────────────────────────────────── */
+        .progress-wrap { display: none; margin-top: 16px; }
+        .progress-wrap.visible { display: block; }
+        .progress-label { font-size: 12px; color: var(--muted2); margin-bottom: 6px; display: flex; justify-content: space-between; }
+        .progress-bg { height: 6px; background: var(--border2); border-radius: 4px; overflow: hidden; }
+        .progress-fill {
+            height: 100%; border-radius: 4px;
+            background: linear-gradient(90deg, var(--accent), #818cf8);
+            width: 0%; transition: width .3s ease;
+            animation: shimmer 1.5s linear infinite;
+            background-size: 200% 100%;
+        }
+        @keyframes shimmer {
+            0%   { background-position: -200% 0; }
+            100% { background-position:  200% 0; }
+        }
+
+        /* ── S3 RESULTS ───────────────────────────────────── */
+        #s3_results_wrap { margin-top: 24px; }
+        .results-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px;
+        }
+        .results-count {
+            font-size: 13px; color: var(--muted2);
+            background: var(--surface2); padding: 4px 12px;
+            border-radius: 20px; border: 1px solid var(--border);
+        }
+        .results-count span { color: var(--accent2); font-weight: 700; }
+
+        .result-list { display: flex; flex-direction: column; gap: 8px; }
+        .result-item {
+            display: grid; grid-template-columns: auto 1fr auto;
+            align-items: center; gap: 14px;
+            padding: 14px 16px; border-radius: 10px;
+            background: var(--surface2); border: 1px solid var(--border);
+            transition: border-color .15s;
+            animation: fadeUp .3s ease both;
+        }
+        .result-item:hover { border-color: var(--border2); }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .result-rank {
+            width: 28px; height: 28px; border-radius: 6px;
+            background: var(--border2); display: flex; align-items: center;
+            justify-content: center; font-size: 11px; font-weight: 700;
+            color: var(--muted2); flex-shrink: 0;
+        }
+        .result-rank.top { background: rgba(16,185,129,.15); color: var(--green); }
+        .result-info { min-width: 0; }
+        .result-key { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .result-dist { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--font-mono); }
+        .result-score {
+            font-family: var(--font-head); font-size: 16px; font-weight: 800;
+            padding: 6px 12px; border-radius: 8px; white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .score-high   { background: rgba(16,185,129,.12); color: var(--green); }
+        .score-medium { background: rgba(245,158,11,.12);  color: var(--yellow); }
+        .score-low    { background: rgba(249,115,22,.12);  color: var(--orange); }
+        .score-poor   { background: rgba(100,116,139,.1);  color: var(--muted2); }
+
+        /* ── S3 UPLOAD ZONE ───────────────────────────────── */
+        .upload-zone-sm { height: 120px; }
+
+        /* ── EMPTY STATE ──────────────────────────────────── */
+        .empty-state {
+            padding: 40px 20px; text-align: center;
+            color: var(--muted); font-size: 14px;
+        }
+        .empty-state-icon { font-size: 36px; margin-bottom: 10px; }
+
+        /* ── DIVIDER ──────────────────────────────────────── */
+        .divider { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+        /* ── VERDICT ──────────────────────────────────────── */
+        .verdict-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 14px; border-radius: 20px;
+            font-size: 13px; font-weight: 700;
+            margin-top: 8px;
+        }
+        .verdict-duplicate { background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.35); color: #34d399; }
+        .verdict-similar   { background: rgba(245,158,11,.15);  border: 1px solid rgba(245,158,11,.35);  color: #fbbf24; }
+        .verdict-weak      { background: rgba(249,115,22,.15);  border: 1px solid rgba(249,115,22,.35);  color: #fb923c; }
+        .verdict-different { background: rgba(239,68,68,.15);   border: 1px solid rgba(239,68,68,.35);   color: #f87171; }
+
+        /* ── ALGO CARDS ───────────────────────────────────── */
+        .algo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+        @media (max-width: 960px) { .algo-grid { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 600px) { .algo-grid { grid-template-columns: 1fr; } }
+
+        /* ── COMPARISON TABLE ────────────────────────────── */
+        .compare-table-wrap {
+            margin-top: 24px; overflow-x: auto;
+            border: 1px solid var(--border); border-radius: var(--radius);
+        }
+        .compare-table {
+            width: 100%; border-collapse: collapse;
+            font-size: 13px;
+        }
+        .compare-table th {
+            background: var(--surface2); padding: 12px 16px;
+            text-align: left; font-size: 11px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 1px;
+            color: var(--muted2); border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .compare-table td {
+            padding: 11px 16px; border-bottom: 1px solid var(--border);
+            color: var(--text); vertical-align: middle;
+        }
+        .compare-table tr:last-child td { border-bottom: none; }
+        .compare-table tr:hover td { background: rgba(59,130,246,.04); }
+        .compare-table td:first-child {
+            font-family: var(--font-head); font-size: 15px;
+            font-weight: 800; color: var(--accent2);
+        }
+        .star-high   { color: var(--green); }
+        .star-medium { color: var(--yellow); }
+        .star-low    { color: var(--orange); }
+
+        /* ── S3 GUIDE CARDS ───────────────────────────────── */
+        .s3-guide-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 16px; margin-top: 16px;
+        }
+        @media (max-width: 900px) { .s3-guide-grid { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 560px) { .s3-guide-grid { grid-template-columns: 1fr; } }
+        .s3-step-card {
+            background: var(--surface2); border: 1px solid var(--border2);
+            border-radius: var(--radius); padding: 18px 18px 16px;
+            position: relative;
+        }
+        .s3-step-num {
+            font-family: var(--font-head); font-size: 32px; font-weight: 800;
+            color: rgba(16,185,129,.18); line-height: 1;
+            position: absolute; top: 12px; right: 16px;
+        }
+        .s3-step-title {
+            font-family: var(--font-head); font-size: 14px; font-weight: 700;
+            color: var(--green); margin-bottom: 8px; padding-right: 40px;
+        }
+        .s3-step-card p {
+            font-size: 12px; color: var(--muted2); line-height: 1.6;
+        }
+        .s3-step-card code {
+            font-family: var(--font-mono); font-size: 11px;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 4px; padding: 2px 6px; color: var(--accent);
+            display: inline-block; margin-top: 6px;
+        }
+        .algo-card {
+            background: var(--surface2); border: 1px solid var(--border2);
+            border-radius: var(--radius); padding: 20px;
+        }
+        .algo-card-title {
+            font-family: var(--font-head); font-size: 18px; font-weight: 800;
+            color: var(--accent2); margin-bottom: 4px;
+        }
+        .algo-card-sub { font-size: 11px; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 1px; }
+        .algo-card p { font-size: 13px; color: var(--muted2); line-height: 1.6; margin-bottom: 10px; }
+        .algo-formula {
+            font-family: var(--font-mono); font-size: 12px;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 6px; padding: 10px 12px; color: var(--accent);
+            margin-bottom: 10px;
+        }
+        .algo-props { display: flex; flex-wrap: wrap; gap: 6px; }
+        .algo-prop {
+            font-size: 11px; padding: 3px 8px; border-radius: 10px;
+            background: rgba(59,130,246,.1); border: 1px solid rgba(59,130,246,.2);
+            color: var(--accent2);
+        }
+
+        /* ── CSV EXPORT BTN ───────────────────────────────── */
+        .btn-export {
+            padding: 6px 14px; border-radius: 8px; cursor: pointer;
+            background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.3);
+            color: #34d399; font-size: 12px; font-weight: 600;
+            transition: all .2s;
+        }
+        .btn-export:hover { background: rgba(16,185,129,.2); }
+
+        /* ── DRAG OVER ────────────────────────────────────── */
+        .upload-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(59,130,246,.08);
+        }
+
+        /* ── MULTI-UPLOAD ZONE ────────────────────────────── */
+        .multi-upload-zone {
+            border: 2px dashed var(--border2); border-radius: var(--radius);
+            padding: 28px 20px; text-align: center; cursor: pointer;
+            transition: all .2s; background: var(--surface2);
+            display: block;
+        }
+        .multi-upload-zone:hover, .multi-upload-zone.drag-over {
+            border-color: var(--accent); background: rgba(59,130,246,.05);
+        }
+        .multi-upload-zone input[type=file] { display: none; }
+        .multi-upload-icon { font-size: 28px; color: var(--muted); margin-bottom: 8px; }
+        .multi-upload-label { font-size: 13px; color: var(--muted2); font-weight: 500; }
+        .multi-upload-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+        .files-selected { color: var(--accent2); font-weight: 700; }
+
+        /* ── FILE LIST ────────────────────────────────────── */
+        .file-list {
+            display: flex; flex-direction: column; gap: 6px;
+            max-height: 200px; overflow-y: auto;
+            margin-top: 12px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border2) transparent;
+        }
+        .file-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 12px; background: var(--surface2);
+            border: 1px solid var(--border); border-radius: 8px; font-size: 12px;
+        }
+        .file-item-name {
+            color: var(--text); white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis; max-width: 75%;
+        }
+        .file-item-size {
+            color: var(--muted); font-family: var(--font-mono);
+            font-size: 11px; flex-shrink: 0;
+        }
+
+        /* ── SESSION INFO ─────────────────────────────────── */
+        .session-info {
+            margin-top: 16px; padding: 14px 16px;
+            background: rgba(16,185,129,.08);
+            border: 1px solid rgba(16,185,129,.25);
+            border-radius: var(--radius);
+            font-size: 13px; color: var(--green); line-height: 1.7;
+        }
+        .session-info code {
+            font-family: var(--font-mono); font-size: 12px;
+            background: rgba(16,185,129,.12); padding: 2px 8px;
+            border-radius: 4px; color: var(--green);
+            word-break: break-all; display: inline-block;
+        }
+
+        /* ── ACCORDION ───────────────────────────────────────── */
+        .accordion-toggle {
+            display: flex; align-items: center; justify-content: space-between;
+            width: 100%; padding: 14px 20px;
+            background: var(--surface2); border: 1px solid var(--border2);
+            border-radius: var(--radius); cursor: pointer;
+            color: var(--muted2); font-family: var(--font-head);
+            font-size: 14px; font-weight: 700; letter-spacing: -.2px;
+            transition: all .2s; text-align: left;
+        }
+        .accordion-toggle:hover { border-color: var(--accent); color: var(--text); }
+        .accordion-toggle.open {
+            border-color: var(--accent); color: var(--accent2);
+            border-radius: var(--radius) var(--radius) 0 0;
+            background: rgba(59,130,246,.06);
+        }
+        .accordion-icon { font-size: 11px; transition: transform .35s cubic-bezier(.4,0,.2,1); flex-shrink: 0; }
+        .accordion-toggle.open .accordion-icon { transform: rotate(180deg); }
+        .accordion-body {
+            overflow: hidden; max-height: 0;
+            transition: max-height .45s cubic-bezier(.4,0,.2,1), padding .3s;
+            border: 1px solid var(--accent); border-top: none;
+            border-radius: 0 0 var(--radius) var(--radius);
+        }
+        .accordion-body.open { max-height: 1200px; }
+        .accordion-body-inner { padding: 24px 0 8px; }
+
+        /* ── RESET SESSION BTN ────────────────────────────── */
+        .btn-ghost {
+            padding: 8px 16px; border-radius: 8px; cursor: pointer;
+            background: transparent; border: 1px solid var(--border2);
+            color: var(--muted2); font-size: 12px; font-weight: 600;
+            transition: all .2s;
+        }
+        .btn-ghost:hover { border-color: var(--red); color: #f87171; }
+
+        /* ── FOOTER ───────────────────────────────────────── */
+        footer {
+            text-align: center; margin-top: 48px;
+            font-size: 12px; color: var(--muted);
+            border-top: 1px solid var(--border); padding-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<div class="wrapper">
+
+    <!-- ── HEADER ─────────────────────────────────────────── -->
+    <header>
+        <div class="logo-mark">🔍</div>
+        <div>
+            <h1>Порівняння<span>Зображень</span></h1>
+            <div class="header-sub">Перцептивне хешування · dHash · pHash · aHash · AWS S3</div>
+        </div>
+        <div class="badge">dHash / pHash / aHash</div>
+    </header>
+
+    <!-- ── SECTION 1: COMPARE ─────────────────────────────── -->
+    <div class="section-label">Модуль 01</div>
+    <div class="section-title">Порівняння зображень 1:1</div>
+
+    <div class="main-grid">
+
+        <!-- LEFT: form -->
+        <div class="card">
+
+            <!-- Method selector -->
+            <div class="form-label" style="margin-bottom:10px">Алгоритм хешування</div>
+            <div class="method-row" id="method_row">
+                <button class="method-btn active" data-val="dhash" onclick="selectMethod(this)">
+                    dHash
+                    <small>Швидкий · Градієнт</small>
+                </button>
+                <button class="method-btn" data-val="phash" onclick="selectMethod(this)">
+                    pHash
+                    <small>Стійкий · DCT</small>
+                </button>
+                <button class="method-btn" data-val="ahash" onclick="selectMethod(this)">
+                    aHash
+                    <small>Середній · AVG</small>
+                </button>
+            </div>
+
+            <!-- Upload zones -->
+            <div class="upload-grid">
+                <label class="upload-zone" id="zone1" for="file1_input">
+                    <div class="upload-icon">⬆</div>
+                    <div class="upload-label">Зображення 1<br><span style="color:var(--accent);font-size:11px">Еталонне</span></div>
+                    <div class="upload-sub">PNG · JPG · BMP · WEBP</div>
+                    <div class="upload-preview" id="preview1_wrap">
+                        <img id="preview1" src="" alt="">
+                        <div class="upload-preview-bar" id="preview1_name"></div>
+                    </div>
+                    <input type="file" id="file1_input" accept=".png,.jpg,.jpeg,.bmp,.webp">
+                </label>
+
+                <label class="upload-zone" id="zone2" for="file2_input">
+                    <div class="upload-icon">⬆</div>
+                    <div class="upload-label">Зображення 2</div>
+                    <div class="upload-sub">PNG · JPG · BMP · WEBP</div>
+                    <div class="upload-preview" id="preview2_wrap">
+                        <img id="preview2" src="" alt="">
+                        <div class="upload-preview-bar" id="preview2_name"></div>
+                    </div>
+                    <input type="file" id="file2_input" accept=".png,.jpg,.jpeg,.bmp,.webp">
+                </label>
+            </div>
+
+            <button class="btn-primary" id="compare_btn" onclick="compareImages()">
+                <span class="btn-text">Порівняти зображення</span>
+                <span class="btn-spinner"></span>
+            </button>
+        </div>
+
+        <!-- RIGHT: results -->
+        <div class="card" id="result_card">
+            <div class="form-label" style="margin-bottom:16px">Результат порівняння</div>
+
+            <!-- empty -->
+            <div class="result-empty" id="result_empty">
+                <div class="result-empty-icon">📊</div>
+                Завантажте два зображення<br>та натисніть «Порівняти»
+            </div>
+
+            <!-- filled (hidden initially) -->
+            <div id="result_data" style="display:none">
+                <div class="score-ring-wrap">
+                    <div class="score-ring">
+                        <svg viewBox="0 0 100 100" width="120" height="120">
+                            <circle class="score-ring-track" cx="50" cy="50" r="45"/>
+                            <circle class="score-ring-fill" id="ring_fill" cx="50" cy="50" r="45"/>
+                        </svg>
+                        <div style="text-align:center; position:relative; z-index:1;">
+                            <div class="score-value" id="score_val">--</div>
+                        </div>
+                    </div>
+                    <div class="score-method" id="score_method">--</div>
+                    <div class="verdict-badge" id="verdict_badge" style="display:none"></div>
+                </div>
+
+                <div class="hamming-bar-wrap">
+                    <div class="hamming-bar-top">
+                        <span>Відстань Хеммінга</span>
+                        <span id="hamming_val" style="font-weight:600;color:var(--accent2)">-- / 64</span>
+                    </div>
+                    <div class="hamming-bar-bg">
+                        <div class="hamming-bar-fill" id="hamming_fill" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <div class="detail-row" style="margin-top:16px">
+                    <div class="detail-key">Хеш 1</div>
+                    <div class="detail-val" id="hash1_val">—</div>
+                    <div class="detail-key">Хеш 2</div>
+                    <div class="detail-val" id="hash2_val">—</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- ── SECTION 2: UPLOAD TO S3 ──────────────────────────── -->
+    <div class="section-label">Модуль 02</div>
+    <div class="section-title">Завантаження фото у AWS S3</div>
+
+    <div class="card">
+        <div class="form-label" style="margin-bottom:12px">Оберіть зображення для завантаження</div>
+
+        <label class="multi-upload-zone" id="multi_zone" for="multi_file_input">
+            <div class="multi-upload-icon">📁</div>
+            <div class="multi-upload-label" id="multi_upload_label">
+                Перетягніть фото або натисніть для вибору
+            </div>
+            <div class="multi-upload-sub">PNG · JPG · BMP · WEBP · Можна вибрати декілька</div>
+            <input type="file" id="multi_file_input" accept=".png,.jpg,.jpeg,.bmp,.webp" multiple>
+        </label>
+
+        <div class="file-list" id="file_list" style="display:none"></div>
+
+        <div style="margin-top:16px">
+            <div class="form-group">
+                <label class="form-label" for="upload_bucket">S3 Bucket</label>
+                <input class="form-input" id="upload_bucket" type="text" value="diploma-image-storage-mykola" placeholder="diploma-image-storage-mykola">
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:16px">
+            <button class="btn-primary" id="upload_btn" onclick="uploadToS3()" style="flex:1">
+                <span class="btn-text">⬆ &nbsp;Завантажити у S3</span>
+                <span class="btn-spinner"></span>
+            </button>
+            <button class="btn-ghost" onclick="resetSession()" title="Почати нову сесію — нова папка у S3">
+                ↺ Скинути сесію
+            </button>
+        </div>
+
+        <div id="upload_session_info" class="session-info" style="display:none">
+            Успішно завантажено! Ваша папка у S3:<br>
+            <code id="session_prefix_display"></code><br>
+            <span style="font-size:12px;color:var(--muted2)">
+                Prefix і Bucket автоматично підставлено у форму пошуку нижче ↓
+            </span>
+        </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- ── SECTION 3: S3 SEARCH ───────────────────────────── -->
+    <div class="section-label">Модуль 03</div>
+    <div class="section-title">Пошук у хмарному сховищі AWS S3</div>
+
+    <div class="card">
+
+        <div class="s3-row">
+            <!-- Ref image upload -->
+            <div class="form-group">
+                <div class="form-label">Еталонне зображення</div>
+                <label class="upload-zone upload-zone-sm" id="zone_ref" for="ref_file_input">
+                    <div class="upload-icon" style="font-size:22px">⬆</div>
+                    <div class="upload-label" style="font-size:12px">Натисніть для завантаження</div>
+                    <div class="upload-preview" id="preview_ref_wrap">
+                        <img id="preview_ref" src="" alt="">
+                        <div class="upload-preview-bar" id="preview_ref_name"></div>
+                    </div>
+                    <input type="file" id="ref_file_input" accept=".png,.jpg,.jpeg,.bmp,.webp">
+                </label>
+            </div>
+
+            <!-- S3 params -->
+            <div>
+                <div class="s3-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="s3_bucket">S3 Bucket</label>
+                        <input class="form-input" id="s3_bucket" type="text" value="diploma-image-storage-mykola" placeholder="diploma-image-storage-mykola">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="s3_prefix">Prefix (шлях)</label>
+                        <input class="form-input" id="s3_prefix" type="text" placeholder="folder/subfolder/">
+                    </div>
+                </div>
+
+                <div class="s3-grid">
+                    <div class="form-group">
+                        <label class="form-label">Алгоритм</label>
+                        <div class="method-row" id="s3_method_row">
+                            <button class="method-btn active" data-val="dhash" onclick="selectS3Method(this)">dHash</button>
+                            <button class="method-btn" data-val="phash" onclick="selectS3Method(this)">pHash</button>
+                            <button class="method-btn" data-val="ahash" onclick="selectS3Method(this)">aHash</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Поріг схожості</label>
+                        <div class="slider-wrap">
+                            <input type="range" id="threshold_slider" min="0" max="100" value="80"
+                                   oninput="document.getElementById('threshold_val').textContent=this.value+'%'">
+                            <div class="slider-val" id="threshold_val">80%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn-secondary" id="search_btn" onclick="searchS3()">
+            <span class="btn-text">🔍 &nbsp;Виконати пошук у S3</span>
+            <span class="btn-spinner"></span>
+        </button>
+
+        <!-- Progress bar -->
+        <div class="progress-wrap" id="progress_wrap">
+            <div class="progress-label">
+                <span id="progress_text">Сканування бакету…</span>
+                <span id="progress_count"></span>
+            </div>
+            <div class="progress-bg">
+                <div class="progress-fill" id="progress_fill"></div>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div id="s3_results_wrap" style="display:none">
+            <div class="results-header">
+                <div class="form-label" style="margin-bottom:0">Знайдені збіги</div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="results-count">Знайдено: <span id="results_count">0</span></div>
+                    <button class="btn-export" onclick="exportCSV()">⬇ CSV</button>
+                </div>
+            </div>
+            <div class="result-list" id="result_list"></div>
+        </div>
+
+        <div id="s3_empty" class="empty-state" style="display:none">
+            <div class="empty-state-icon">🔎</div>
+            Зображень вище заданого порогу не знайдено.<br>
+            Спробуйте знизити поріг схожості.
+        </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- ── SECTION 4: ABOUT ALGORITHMS ───────────────────── -->
+    <div class="section-label">Модуль 04</div>
+    <div class="section-title">Про алгоритми хешування</div>
+
+    <!-- Три картки алгоритмів -->
+    <div class="algo-grid">
+        <div class="algo-card">
+            <div class="algo-card-title">dHash</div>
+            <div class="algo-card-sub">Difference Hash · Градієнтний</div>
+            <p>Аналізує горизонтальні градієнти між сусідніми пікселями у зменшеному зображенні 9×8. Кожен біт хешу відображає, чи яскравість пікселя зростає вправо.</p>
+            <div class="algo-formula">H[i] = 1, якщо pixel[x] &lt; pixel[x+1]<br>Розмір: 8×8 = 64 біти</div>
+            <p>Відстань Хеммінга між двома хешами показує кількість відмінних бітів. Менше 6 — зображення вважаються однаковими.</p>
+            <div class="algo-props">
+                <span class="algo-prop">Швидкий</span>
+                <span class="algo-prop">Стійкий до шуму</span>
+                <span class="algo-prop">Масштабування</span>
+                <span class="algo-prop">Поворот впливає</span>
+            </div>
+        </div>
+        <div class="algo-card">
+            <div class="algo-card-title">pHash</div>
+            <div class="algo-card-sub">Perceptual Hash · DCT-based</div>
+            <p>Застосовує Дискретне Косинусне Перетворення (DCT) до зменшеного зображення 32×32. Аналізує низькочастотні компоненти, що відповідають загальній структурі.</p>
+            <div class="algo-formula">DCT(I) → низькі частоти → 64 біти<br>Порівняння з середнім значенням DCT</div>
+            <p>Стійкий до JPEG-стиснення, незначних кольорових змін та фільтрів. Рекомендується для порівняння відредагованих фото.</p>
+            <div class="algo-props">
+                <span class="algo-prop">Стійкий до JPEG</span>
+                <span class="algo-prop">Кольорові фільтри</span>
+                <span class="algo-prop">DCT-аналіз</span>
+                <span class="algo-prop">Точніший</span>
+            </div>
+        </div>
+        <div class="algo-card">
+            <div class="algo-card-title">aHash</div>
+            <div class="algo-card-sub">Average Hash · Середнє значення</div>
+            <p>Зменшує зображення до 8×8 пікселів та порівнює яскравість кожного пікселя із середнім значенням по всьому зображенню. Найпростіший алгоритм.</p>
+            <div class="algo-formula">H[i] = 1, якщо pixel[i] &gt; mean(всіх пікселів)<br>Розмір: 8×8 = 64 біти</div>
+            <p>Підходить для попередньої фільтрації або базового аналізу. Чутливий до змін яскравості та контрасту.</p>
+            <div class="algo-props">
+                <span class="algo-prop">Найшвидший</span>
+                <span class="algo-prop">Простий</span>
+                <span class="algo-prop">Базовий</span>
+                <span class="algo-prop">Чутливий до контрасту</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Порівняльна таблиця алгоритмів -->
+    <div class="compare-table-wrap">
+        <table class="compare-table">
+            <thead>
+                <tr>
+                    <th>Алгоритм</th>
+                    <th>Швидкість</th>
+                    <th>Стійкість до JPEG</th>
+                    <th>Стійкість до шуму</th>
+                    <th>Складність</th>
+                    <th>Коли використовувати</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>dHash</td>
+                    <td><span class="star-high">★★★★★</span></td>
+                    <td><span class="star-medium">★★★☆☆</span></td>
+                    <td><span class="star-high">★★★★☆</span></td>
+                    <td>Низька</td>
+                    <td>Пошук дублікатів, великі колекції</td>
+                </tr>
+                <tr>
+                    <td>pHash</td>
+                    <td><span class="star-medium">★★★☆☆</span></td>
+                    <td><span class="star-high">★★★★★</span></td>
+                    <td><span class="star-high">★★★★☆</span></td>
+                    <td>Середня (DCT)</td>
+                    <td>Відредаговані фото, стиснуті зображення</td>
+                </tr>
+                <tr>
+                    <td>aHash</td>
+                    <td><span class="star-high">★★★★★</span></td>
+                    <td><span class="star-low">★★☆☆☆</span></td>
+                    <td><span class="star-low">★★☆☆☆</span></td>
+                    <td>Найнижча</td>
+                    <td>Базовий аналіз, попередня фільтрація</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <hr class="divider">
+
+    <!-- ── SECTION 4b: AWS S3 GUIDE (accordion) ────────────── -->
+    <div class="section-label">Модуль 04 — Інструкція</div>
+
+    <button class="accordion-toggle" id="guide_toggle" onclick="toggleGuide()">
+        <span>Як користуватися пошуком у AWS S3</span>
+        <span class="accordion-icon">▼</span>
+    </button>
+    <div class="accordion-body" id="guide_body">
+        <div class="accordion-body-inner">
+        <div class="s3-guide-grid">
+        <div class="s3-step-card">
+            <div class="s3-step-num">01</div>
+            <div class="s3-step-title">Вимоги</div>
+            <p>Потрібен AWS-акаунт з IAM-користувачем, якому надано дозволи <strong>s3:GetObject</strong>, <strong>s3:ListBucket</strong> та <strong>s3:PutObject</strong>. Останній потрібен для завантаження фото через додаток.</p>
+        </div>
+        <div class="s3-step-card">
+            <div class="s3-step-num">02</div>
+            <div class="s3-step-title">Налаштування ключів AWS</div>
+            <p>Передайте ключі через змінні середовища Docker або .env файл. Ніколи не вставляйте їх у код!</p>
+            <code>AWS_ACCESS_KEY_ID=...</code>
+            <code>AWS_SECRET_ACCESS_KEY=...</code>
+            <code>AWS_DEFAULT_REGION=us-east-1</code>
+        </div>
+        <div class="s3-step-card">
+            <div class="s3-step-num">03</div>
+            <div class="s3-step-title">Структура S3</div>
+            <p><strong>Bucket</strong> — назва сховища (напр. <em>my-photos</em>).<br>
+            <strong>Prefix</strong> — шлях до папки всередині бакету (напр. <em>catalog/2024/</em>). Завершується символом «/».</p>
+        </div>
+        <div class="s3-step-card">
+            <div class="s3-step-num">04</div>
+            <div class="s3-step-title">Заповнення форми</div>
+            <p>Вкажіть назву бакету, префікс папки, поріг схожості (рекомендовано 75–85%) та оберіть алгоритм. <strong>dHash</strong> — для великих колекцій, <strong>pHash</strong> — для відредагованих фото.</p>
+        </div>
+        <div class="s3-step-card">
+            <div class="s3-step-num">05</div>
+            <div class="s3-step-title">Запуск пошуку</div>
+            <p>Завантажте еталонне зображення (зразок для пошуку) та натисніть «Виконати пошук у S3». Застосунок автоматично обходить усі сторінки бакету (підтримка &gt;1000 об'єктів).</p>
+        </div>
+        <div class="s3-step-card">
+            <div class="s3-step-num">06</div>
+            <div class="s3-step-title">Інтерпретація результатів</div>
+            <p>
+                <span style="color:var(--green)">■</span> <strong>≥90%</strong> — майже ідентичні<br>
+                <span style="color:var(--yellow)">■</span> <strong>75–89%</strong> — схожі<br>
+                <span style="color:var(--orange)">■</span> <strong>60–74%</strong> — слабка схожість<br>
+                Результати можна експортувати в CSV.
+            </p>
+        </div>
+    </div>
+        </div><!-- accordion-body-inner -->
+    </div><!-- accordion-body -->
+
+    <footer>
+        ПорівнянняЗображень · Бакалаврська робота · dHash / pHash / aHash + AWS S3
+    </footer>
+
+</div>
+
+<script>
+// ================================================================
+// STATE
+// ================================================================
+let compareMethod  = 'dhash';
+let s3Method       = 'dhash';
+let progressTimer  = null;
+let selectedFiles  = [];
+
+// ================================================================
+// TOAST
+// ================================================================
+function toast(msg, type = 'info') {
+    const icons = { success: '✓', error: '✕', info: 'ℹ' };
+    const el = document.createElement('div');
+    el.className = `toast-item ${type}`;
+    el.innerHTML = `<span class="toast-icon">${icons[type]}</span><span>${msg}</span>`;
+    document.getElementById('toast').appendChild(el);
+    setTimeout(() => {
+        el.style.animation = 'slideOut .25s ease forwards';
+        setTimeout(() => el.remove(), 260);
+    }, 4500);
+}
+
+// ================================================================
+// METHOD SELECTORS
+// ================================================================
+function selectMethod(btn) {
+    document.querySelectorAll('#method_row .method-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    compareMethod = btn.dataset.val;
+}
+function selectS3Method(btn) {
+    document.querySelectorAll('#s3_method_row .method-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    s3Method = btn.dataset.val;
+}
+
+// ================================================================
+// FILE PREVIEWS
+// ================================================================
+function bindPreview(inputId, zoneId, imgId, nameId) {
+    document.getElementById(inputId).addEventListener('change', function() {
+        const file = this.files[0];
+        const zone = document.getElementById(zoneId);
+        const img  = document.getElementById(imgId);
+        const name = document.getElementById(nameId);
+        if (!file) { zone.classList.remove('has-file'); return; }
+        const reader = new FileReader();
+        reader.onload = e => {
+            img.src = e.target.result;
+            name.textContent = file.name;
+            zone.classList.add('has-file');
+        };
+        reader.readAsDataURL(file);
+    });
+}
+bindPreview('file1_input', 'zone1', 'preview1', 'preview1_name');
+bindPreview('file2_input', 'zone2', 'preview2', 'preview2_name');
+bindPreview('ref_file_input', 'zone_ref', 'preview_ref', 'preview_ref_name');
+
+// ================================================================
+// DRAG & DROP
+// ================================================================
+function bindDragDrop(zoneId, inputId) {
+    const zone = document.getElementById(zoneId);
+    zone.addEventListener('dragover', e => {
+        e.preventDefault();
+        zone.classList.add('drag-over');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        const input = document.getElementById(inputId);
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change'));
+    });
+}
+bindDragDrop('zone1',    'file1_input');
+bindDragDrop('zone2',    'file2_input');
+bindDragDrop('zone_ref', 'ref_file_input');
+
+// ================================================================
+// SCORE RING
+// ================================================================
+const RING_CIRC = 2 * Math.PI * 45; // ≈ 283
+function setRing(score) {
+    const fill   = document.getElementById('ring_fill');
+    const offset = RING_CIRC * (1 - score);
+    let color;
+    if (score >= .9)      color = '#10b981';
+    else if (score >= .7) color = '#f59e0b';
+    else if (score >= .5) color = '#f97316';
+    else                  color = '#ef4444';
+    fill.style.stroke            = color;
+    fill.style.strokeDashoffset  = offset;
+}
+
+// ================================================================
+// COMPARE 1:1
+// ================================================================
+async function compareImages() {
+    const f1 = document.getElementById('file1_input').files[0];
+    const f2 = document.getElementById('file2_input').files[0];
+    if (!f1 || !f2) { toast('Завантажте обидва зображення', 'error'); return; }
+
+    const btn = document.getElementById('compare_btn');
+    btn.classList.add('loading'); btn.disabled = true;
+
+    const fd = new FormData();
+    fd.append('file1', f1);
+    fd.append('file2', f2);
+    fd.append('method', compareMethod);
+
+    try {
+        const res  = await fetch('/compare', { method: 'POST', body: fd });
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+            toast(data.error || 'Помилка сервера', 'error'); return;
+        }
+
+        // Show results
+        document.getElementById('result_empty').style.display = 'none';
+        document.getElementById('result_data').style.display  = 'block';
+
+        const pct = (data.score * 100).toFixed(1) + '%';
+        document.getElementById('score_val').textContent    = pct;
+        document.getElementById('score_method').textContent = data.method;
+        document.getElementById('hash1_val').textContent    = data.hash1;
+        document.getElementById('hash2_val').textContent    = data.hash2;
+
+        const dist = data.distance;
+        document.getElementById('hamming_val').textContent        = `${dist} / 64`;
+        document.getElementById('hamming_fill').style.width       = `${(dist / 64) * 100}%`;
+        document.getElementById('hamming_fill').style.background  = dist <= 6 ? 'var(--green)' : dist <= 20 ? 'var(--yellow)' : 'var(--red)';
+
+        // Animate ring after brief delay
+        setTimeout(() => setRing(data.score), 50);
+
+        // Verdict
+        const vBadge = document.getElementById('verdict_badge');
+        let vText, vClass;
+        if (data.score >= 0.9)      { vText = '✓ Вірогідний дублікат';  vClass = 'verdict-duplicate'; }
+        else if (data.score >= 0.7) { vText = '~ Схожі зображення';     vClass = 'verdict-similar'; }
+        else if (data.score >= 0.5) { vText = '? Слабка схожість';       vClass = 'verdict-weak'; }
+        else                        { vText = '✕ Різні зображення';      vClass = 'verdict-different'; }
+        vBadge.textContent  = vText;
+        vBadge.className    = `verdict-badge ${vClass}`;
+        vBadge.style.display = 'inline-flex';
+
+        toast(`Схожість: ${pct}`, 'success');
+
+    } catch(e) {
+        toast('Помилка мережі: ' + e.message, 'error');
+    } finally {
+        btn.classList.remove('loading'); btn.disabled = false;
+    }
+}
+
+// ================================================================
+// S3 SEARCH
+// ================================================================
+function fakeProgress() {
+    // Animated indeterminate progress during server processing
+    const fill  = document.getElementById('progress_fill');
+    const text  = document.getElementById('progress_text');
+    const count = document.getElementById('progress_count');
+    let pct = 0;
+    let scanned = 0;
+    clearInterval(progressTimer);
+    fill.style.width = '0%';
+    progressTimer = setInterval(() => {
+        // Slow approach to 90%
+        pct = pct + (90 - pct) * 0.04;
+        fill.style.width = pct + '%';
+        scanned += Math.floor(Math.random() * 8 + 2);
+        count.textContent = `~${scanned} об'єктів`;
+        text.textContent = pct < 30 ? 'Підключення до S3…' : pct < 60 ? 'Сканування бакету…' : 'Обробка зображень…';
+    }, 300);
+}
+
+function scoreClass(sim) {
+    if (sim >= 90) return 'score-high';
+    if (sim >= 75) return 'score-medium';
+    if (sim >= 60) return 'score-low';
+    return 'score-poor';
+}
+
+// ================================================================
+// CSV EXPORT
+// ================================================================
+let lastS3Results = [];
+
+function exportCSV() {
+    if (!lastS3Results.length) return;
+    const rows = [['#', 'Файл', 'Схожість (%)', 'Відстань Хеммінга']];
+    lastS3Results.forEach((item, i) => {
+        rows.push([i + 1, item.filename, item.similarity, item.distance]);
+    });
+    const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = 'результати_пошуку.csv'; a.click();
+    URL.revokeObjectURL(url);
+}
+
+// ================================================================
+// MULTI-FILE UPLOAD TO S3
+// ================================================================
+function formatSize(bytes) {
+    return bytes < 1024 * 1024
+        ? (bytes / 1024).toFixed(0) + ' KB'
+        : (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+function updateFileList() {
+    const list  = document.getElementById('file_list');
+    const label = document.getElementById('multi_upload_label');
+    if (!selectedFiles.length) {
+        list.style.display = 'none';
+        label.innerHTML = 'Перетягніть фото або натисніть для вибору';
+        return;
+    }
+    label.innerHTML = `<span class="files-selected">${selectedFiles.length} файл(ів) вибрано</span>`;
+    list.style.display = 'flex';
+    list.innerHTML = '';
+    selectedFiles.forEach(file => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        div.innerHTML = `
+            <span class="file-item-name" title="${file.name}">${file.name}</span>
+            <span class="file-item-size">${formatSize(file.size)}</span>
+        `;
+        list.appendChild(div);
+    });
+}
+
+document.getElementById('multi_file_input').addEventListener('change', function() {
+    selectedFiles = Array.from(this.files);
+    updateFileList();
+});
+
+// Drag & drop для зони завантаження
+(function() {
+    const ALLOWED = ['png', 'jpg', 'jpeg', 'bmp', 'webp'];
+    const zone = document.getElementById('multi_zone');
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        const files = Array.from(e.dataTransfer.files)
+            .filter(f => ALLOWED.includes(f.name.split('.').pop().toLowerCase()));
+        if (!files.length) { toast('Непідтримуваний формат файлу', 'error'); return; }
+        selectedFiles = files;
+        updateFileList();
+    });
+})();
+
+async function uploadToS3() {
+    if (!selectedFiles.length) { toast('Виберіть файли для завантаження', 'error'); return; }
+    const bucket = document.getElementById('upload_bucket').value.trim();
+    if (!bucket) { toast('Вкажіть назву S3 Bucket', 'error'); return; }
+
+    const btn = document.getElementById('upload_btn');
+    btn.classList.add('loading'); btn.disabled = true;
+    document.getElementById('upload_session_info').style.display = 'none';
+
+    const sessionPrefix = localStorage.getItem('s3_session_prefix') || '';
+
+    const fd = new FormData();
+    selectedFiles.forEach(f => fd.append('files[]', f));
+    fd.append('s3_bucket', bucket);
+    if (sessionPrefix) fd.append('session_prefix', sessionPrefix);
+
+    try {
+        const res  = await fetch('/upload_to_s3', { method: 'POST', body: fd });
+        const data = await res.json();
+
+        if (!res.ok || data.error) { toast(data.error || 'Помилка завантаження', 'error'); return; }
+
+        // Зберігаємо prefix в localStorage для майбутніх сесій
+        localStorage.setItem('s3_session_prefix', data.session_prefix);
+        localStorage.setItem('s3_session_bucket', bucket);
+
+        // Автозаповнення форми пошуку
+        document.getElementById('s3_bucket').value = bucket;
+        document.getElementById('s3_prefix').value = data.session_prefix;
+
+        // Показуємо інфо про сесію
+        document.getElementById('session_prefix_display').textContent = data.session_prefix;
+        document.getElementById('upload_session_info').style.display = 'block';
+
+        const msg = data.failed_count > 0
+            ? `Завантажено ${data.uploaded_count}, помилка: ${data.failed_count} файл(ів)`
+            : `Успішно завантажено ${data.uploaded_count} файл(ів)`;
+        toast(msg, data.failed_count > 0 ? 'info' : 'success');
+
+    } catch(e) {
+        toast('Помилка мережі: ' + e.message, 'error');
+    } finally {
+        btn.classList.remove('loading'); btn.disabled = false;
+    }
+}
+
+// Відновлення сесії при завантаженні сторінки
+(function() {
+    const savedPrefix = localStorage.getItem('s3_session_prefix');
+    const savedBucket = localStorage.getItem('s3_session_bucket');
+    if (savedPrefix) {
+        document.getElementById('s3_prefix').value      = savedPrefix;
+        document.getElementById('upload_bucket').value  = savedBucket || '';
+        document.getElementById('s3_bucket').value      = savedBucket || '';
+        document.getElementById('session_prefix_display').textContent = savedPrefix;
+        document.getElementById('upload_session_info').style.display = 'block';
+    }
+})();
+
+function resetSession() {
+    localStorage.removeItem('s3_session_prefix');
+    localStorage.removeItem('s3_session_bucket');
+    document.getElementById('s3_prefix').value          = '';
+    document.getElementById('s3_bucket').value          = '';
+    document.getElementById('upload_bucket').value      = '';
+    document.getElementById('upload_session_info').style.display = 'none';
+    selectedFiles = [];
+    updateFileList();
+    toast('Сесію скинуто — можна завантажити нову папку фото', 'info');
+}
+
+// ================================================================
+// ACCORDION
+// ================================================================
+function toggleGuide() {
+    const toggle = document.getElementById('guide_toggle');
+    const body   = document.getElementById('guide_body');
+    toggle.classList.toggle('open');
+    body.classList.toggle('open');
+}
+
+// ================================================================
+async function searchS3() {
+    const refFile = document.getElementById('ref_file_input').files[0];
+    const bucket  = document.getElementById('s3_bucket').value.trim();
+    const prefix  = document.getElementById('s3_prefix').value.trim();
+    const thresh  = document.getElementById('threshold_slider').value;
+
+    if (!refFile)  { toast('Завантажте еталонне зображення', 'error'); return; }
+    if (!bucket)   { toast('Вкажіть назву S3 Bucket', 'error'); return; }
+    if (!prefix)   { toast('Вкажіть S3 Prefix (шлях)', 'error'); return; }
+
+    const btn = document.getElementById('search_btn');
+    btn.classList.add('loading'); btn.disabled = true;
+
+    // Show progress
+    document.getElementById('progress_wrap').classList.add('visible');
+    document.getElementById('s3_results_wrap').style.display = 'none';
+    document.getElementById('s3_empty').style.display        = 'none';
+    fakeProgress();
+
+    const fd = new FormData();
+    fd.append('base_file', refFile);
+    fd.append('s3_bucket', bucket);
+    fd.append('s3_prefix', prefix);
+    fd.append('threshold', thresh);
+    fd.append('search_method', s3Method);
+
+    try {
+        const res  = await fetch('/search_folder', { method: 'POST', body: fd });
+        const data = await res.json();
+
+        clearInterval(progressTimer);
+        document.getElementById('progress_fill').style.width = '100%';
+        await new Promise(r => setTimeout(r, 400));
+        document.getElementById('progress_wrap').classList.remove('visible');
+
+        if (!res.ok || data.error) {
+            toast(data.error || 'Помилка сервера', 'error'); return;
+        }
+
+        const results = data.results;
+        lastS3Results = results;
+        document.getElementById('results_count').textContent = results.length;
+
+        if (results.length === 0) {
+            document.getElementById('s3_empty').style.display = 'block';
+            toast('Збігів не знайдено. Спробуйте знизити поріг.', 'info');
+        } else {
+            const list = document.getElementById('result_list');
+            list.innerHTML = '';
+            results.forEach((item, i) => {
+                const key   = item.filename;
+                const short = key.length > 50 ? '…' + key.slice(-48) : key;
+                const sim   = item.similarity;
+                const div   = document.createElement('div');
+                div.className = 'result-item';
+                div.style.animationDelay = `${i * 40}ms`;
+                div.innerHTML = `
+                    <div class="result-rank ${i < 3 ? 'top' : ''}">#${i+1}</div>
+                    <div class="result-info">
+                        <div class="result-key" title="${key}">${short}</div>
+                        <div class="result-dist">Відстань Хеммінга: ${item.distance} / 64</div>
+                    </div>
+                    <div class="result-score ${scoreClass(sim)}">${sim}%</div>
+                `;
+                list.appendChild(div);
+            });
+            document.getElementById('s3_results_wrap').style.display = 'block';
+            toast(`Знайдено ${results.length} збіг(ів)`, 'success');
+        }
+
+    } catch(e) {
+        clearInterval(progressTimer);
+        document.getElementById('progress_wrap').classList.remove('visible');
+        toast('Помилка мережі: ' + e.message, 'error');
+    } finally {
+        btn.classList.remove('loading'); btn.disabled = false;
+    }
+}
+</script>
+</body>
+</html>
